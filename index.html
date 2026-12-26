@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!--
+      Nothing this page loads or sends may leave its own origin. That includes
+      the usage metrics MediaPipe's library would otherwise post to Google:
+      the browser refuses them here. See docs/PRIVACY.md.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <title>Facetone: a synth you play with your face</title>
+    <meta
+      name="description"
+      content="A pocket synthesizer you play with your face. Tilt your head for pitch, open your mouth to sing, raise your eyebrows for brightness, wink to change octave and nod to drum. Face tracking runs entirely in your browser."
+    />
+    <meta
+      name="claude:search"
+      content="Facetone, a face-controlled synthesizer and music toy: the webcam tracks your face in the browser with MediaPipe and turns expressions into sound. Head tilt is pitch, mouth openness is volume and vowel, eyebrows are filter brightness, puckering adds vibrato, winks change octave, nods play drums. Includes a talk box, theremin, acid bass, Arabic maqam Hijaz and choir presets, a patch bay, and video recording. Also known as a face theremin or webcam synth."
+    />
+    <meta name="theme-color" content="#0b0816" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-D8s31FGD.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C31IuQUO.css">
+  </head>
+  <body>
+    <div class="app" id="app" data-mode="start">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M10 13.5h3M19 13.5h3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            <path
+              d="M9 19c2 0 2-2.5 3.5-2.5S14 21 16 21s1.5-4.5 3.5-4.5S21 19 23 19"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+          <div>
+            <h1>Facetone</h1>
+            <p>a synth you play with your face</p>
+          </div>
+        </div>
+        <nav class="presets" aria-label="Sound presets" id="presets"></nav>
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-help" type="button" aria-label="How to play" title="How to play (H)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 17h-2v-2h2v2Zm2.07-7.75-.9.92A3.4 3.4 0 0 0 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 9H8a4 4 0 1 1 7.07 2.25Z"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="stage" id="stage">
+        <canvas id="face-canvas" class="face-canvas" aria-label="Your face, drawn as glowing outlines"></canvas>
+        <video id="video" class="visually-hidden" playsinline muted aria-hidden="true"></video>
+
+        <div class="note-hud" id="note-hud" aria-live="off">
+          <span class="note-name" id="note-name">–</span>
+          <span class="note-meta"
+            ><span id="note-cents"></span><span id="note-vowel"></span><span id="note-octave"></span
+          ></span>
+        </div>
+        <p class="caption" id="caption" hidden></p>
+        <p class="status" id="status" role="status"></p>
+        <p class="perf" id="perf" hidden></p>
+
+        <section class="start" id="start" aria-labelledby="start-title">
+          <div class="card">
+            <h2 id="start-title">Play music with your face</h2>
+            <p class="lede">
+              Tilt your head to pick the note, open your mouth to sing, and raise your eyebrows to brighten the tone.
+              Wink to change octave. Nod to play the drums.
+            </p>
+            <div class="choices">
+              <button id="btn-camera" class="choice primary" type="button">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4Z"
+                  />
+                </svg>
+                <span><strong>Use my camera</strong><small>Your face plays the synth</small></span>
+              </button>
+              <button id="btn-demo" class="choice" type="button">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
+                </svg>
+                <span><strong>Watch the demo</strong><small>A virtual face performs a song</small></span>
+              </button>
+              <button id="btn-puppet" class="choice" type="button">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M13 2v7.06A7 7 0 0 1 19 16a7 7 0 0 1-14 0 7 7 0 0 1 6-6.94V2h2Zm-1 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"
+                  />
+                </svg>
+                <span><strong>Play with mouse or keys</strong><small>No camera needed</small></span>
+              </button>
+            </div>
+            <p id="camera-note" class="note" hidden></p>
+            <p class="privacy">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Z" />
+              </svg>
+              Face tracking runs on this device. No video or images leave your browser.
+            </p>
+          </div>
+        </section>
+
+        <section class="loading" id="loading" hidden aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="loading-text">Loading the face model…</p>
+          <div class="bar" aria-hidden="true"><span id="loading-bar"></span></div>
+        </section>
+      </main>
+
+      <section class="roll" aria-label="What you just played">
+        <canvas id="roll-canvas"></canvas>
+      </section>
+
+      <aside class="panel" id="panel" aria-label="Controls">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-face" aria-controls="pane-face" aria-selected="true" type="button">Face</button>
+          <button role="tab" id="tab-bay" aria-controls="pane-bay" aria-selected="false" type="button">
+            Patch bay
+          </button>
+          <button role="tab" id="tab-sound" aria-controls="pane-sound" aria-selected="false" type="button">
+            Tuning
+          </button>
+        </div>
+        <section class="pane" id="pane-face" role="tabpanel" aria-labelledby="tab-face">
+          <p class="pane-intro">What the tracker reads from your face, relative to your relaxed face.</p>
+          <ul class="meters" id="face-meters"></ul>
+        </section>
+        <section class="pane" id="pane-bay" role="tabpanel" aria-labelledby="tab-bay" hidden>
+          <p class="pane-intro">Pick which part of your face moves each control. One cable per control.</p>
+          <ul class="bay" id="patch-bay"></ul>
+          <button class="text-btn" id="reset-routes" type="button">Reset to the preset's cables</button>
+        </section>
+        <section class="pane" id="pane-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
+          <label class="field"
+            ><span>Scale</span>
+            <select id="scale"></select>
+          </label>
+          <p class="field-hint" id="scale-blurb"></p>
+          <label class="field"
+            ><span>Lowest note</span>
+            <select id="root"></select>
+          </label>
+          <label class="field"
+            ><span>Pitch snapping <output id="snap-value" for="snap"></output></span>
+            <input id="snap" type="range" min="0" max="100" step="1" />
+          </label>
+          <p class="field-hint">Glide like a theremin, lean into notes like a voice, or lock to the scale.</p>
+          <label class="check"><input id="drums" type="checkbox" /> Nod to play drums</label>
+          <label class="check"><input id="show-video" type="checkbox" /> Show the camera image</label>
+        </section>
+      </aside>
+
+      <footer class="dock">
+        <div class="sources" role="group" aria-label="Face input">
+          <button type="button" class="seg" id="src-camera" aria-pressed="false">Camera</button>
+          <button type="button" class="seg" id="src-demo" aria-pressed="false">Demo</button>
+          <button type="button" class="seg" id="src-puppet" aria-pressed="false">Puppet</button>
+        </div>
+        <div class="dock-actions">
+          <button type="button" class="btn" id="btn-calibrate" title="Relax your face to recalibrate (C)" hidden>
+            Recalibrate
+          </button>
+          <button type="button" class="btn rec" id="btn-record" title="Record a video of your performance (R)">
+            <span class="rec-dot" aria-hidden="true"></span><span id="record-label">Record</span>
+          </button>
+          <button type="button" class="btn panel-toggle" id="btn-panel" aria-controls="panel" aria-expanded="false">
+            Controls
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <dialog id="help" class="help" aria-labelledby="help-title">
+      <form method="dialog">
+        <h2 id="help-title">How to play</h2>
+        <div class="help-grid">
+          <section>
+            <h3>Your face</h3>
+            <dl>
+              <dt>Tilt your head</dt>
+              <dd>Pick the note (left is low, right is high)</dd>
+              <dt>Open your mouth</dt>
+              <dd>Sing: the wider, the louder</dd>
+              <dt>Raise your eyebrows</dt>
+              <dd>Brighter tone</dd>
+              <dt>Smile / pucker</dt>
+              <dd>"Ee" / "oo" vowels; puckering adds vibrato</dd>
+              <dt>Turn your head</dt>
+              <dd>Pan left and right</dd>
+              <dt>Wink left / right</dt>
+              <dd>Octave down / up</dd>
+              <dt>Nod</dt>
+              <dd>Drum hit (presets with drums)</dd>
+            </dl>
+            <p class="help-note">
+              Each preset wires these differently; the Patch bay tab shows and changes the wiring.
+            </p>
+          </section>
+          <section>
+            <h3>Keyboard</h3>
+            <dl class="keys">
+              <dt><kbd>1</kbd>–<kbd>5</kbd></dt>
+              <dd>Presets</dd>
+              <dt><kbd>C</kbd></dt>
+              <dd>Recalibrate (camera)</dd>
+              <dt><kbd>R</kbd></dt>
+              <dd>Start / stop recording</dd>
+              <dt><kbd>V</kbd></dt>
+              <dd>Show / hide the camera image</dd>
+              <dt><kbd>H</kbd></dt>
+              <dd>This help</dd>
+            </dl>
+            <h3>Puppet mode</h3>
+            <dl class="keys">
+              <dt>Hold <kbd>Space</kbd> or press</dt>
+              <dd>Sing</dd>
+              <dt><kbd>←</kbd> <kbd>→</kbd> or drag</dt>
+              <dd>Change note</dd>
+              <dt><kbd>↑</kbd> <kbd>↓</kbd> or drag</dt>
+              <dd>Eyebrows</dd>
+              <dt><kbd>E</kbd> <kbd>O</kbd> <kbd>F</kbd></dt>
+              <dd>Smile, pucker, frown</dd>
+              <dt><kbd>Q</kbd> <kbd>P</kbd> <kbd>N</kbd></dt>
+              <dd>Wink left, wink right, nod</dd>
+            </dl>
+          </section>
+        </div>
+        <button class="btn primary" value="close">Got it</button>
+      </form>
+    </dialog>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+  </body>
+</html>
