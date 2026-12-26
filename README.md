@@ -79,7 +79,7 @@ Open the printed `http://localhost:5173` address and press **Use my camera**. Br
 ## Playing with the real camera
 
 - **On your computer:** `npm run dev` (or `npm run build && npm run preview`) and open the localhost address.
-- **On your phone:** the camera needs https, so the easiest route is GitHub Pages. Push the repository to GitHub, enable Pages with "GitHub Actions" as the source, and `.github/workflows/pages.yml` builds and deploys it on every push to `main`. Any other static https host works too: serve the `dist/` folder.
+- **On your phone:** the camera needs https, so the easiest route is GitHub Pages. Push the repository to GitHub, and `.github/workflows/pages.yml` builds it on every push to `main` and publishes it to the `gh-pages` branch, which GitHub Pages serves. Any other static https host works too: serve the `dist/` folder.
 - **Inside a frame** (for example an embedded preview): the page needs `allow="camera"` on its `<iframe>`. Without it, the start screen says so and offers the demo and puppet instead.
 
 The preview build (`npm run build:artifact`) has no camera mode at all, because the sandboxed frames it's made for don't grant camera access; see [Two builds](docs/ARCHITECTURE.md#two-builds).
